@@ -668,20 +668,7 @@ async function handleGoogleCallback(request, env) {
     if (!accountUser) {
       const byEmail = await bolsAuthStore(env, { action: "byEmail", email: googleProfile.email });
       if (byEmail.user) {
-        if (!verifiedEmail || byEmail.user.email !== googleProfile.email) {
-          return new Response("這個 Email 已有帳號。請先使用 Email 密碼登入，再從個人中心連結 Google。", { status: 409 });
-        }
-        const linked = await bolsAuthStore(env, {
-          action: "linkGoogle",
-          userId: byEmail.user.id,
-          googleSub: googleProfile.sub,
-          googleEmail: googleProfile.email,
-          emailVerified: true,
-          name: googleProfile.name,
-          picture: googleProfile.picture
-        });
-        if (!linked.ok) return new Response(linked.error || "Google 帳號無法連結。", { status: linked.status || 409 });
-        accountUser = linked.user;
+        return new Response("這個 Email 已有帳號。請先使用 Email 密碼登入，再從個人中心主動連結 Google。", { status: 409 });
       } else {
         const googleAccount = {
           id: googleProfile.sub,
