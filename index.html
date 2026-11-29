@@ -794,7 +794,7 @@
       font-weight: 700;
     }
     /* ─── 請直接在 .google-btn 後面貼上這段 ─── */
-</style>
+.web-auth-overlay{position:fixed;inset:0;z-index:9999;display:none;align-items:center;justify-content:center;padding:18px;background:rgba(0,0,0,.72);backdrop-filter:blur(8px)}.web-auth-overlay.show{display:flex}.web-auth-card{width:min(440px,100%);max-height:90vh;overflow:auto;border-radius:20px;padding:24px;background:#111b24;border:1px solid rgba(255,255,255,.12);color:#eef4f8}.web-auth-card input{width:100%;box-sizing:border-box;margin:8px 0;padding:12px;border-radius:11px;border:1px solid #334756;background:#0c141b;color:#fff}.web-auth-actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:12px}.web-auth-actions button{flex:1;min-width:110px;padding:11px;border-radius:11px;border:1px solid #344b5c;cursor:pointer;color:#eef4f8;background:#223645;font-weight:700}.web-auth-actions button.primary{background:#71d4b3;color:#0b1b16}.web-auth-status{min-height:20px;color:#71d4b3;margin-top:10px;font-size:13px}#accountSettingsBtn{margin-left:8px;padding:8px 12px;border-radius:10px;border:1px solid #334756;background:#223645;color:#fff;cursor:pointer}</style>
 
 <script>
   // 網頁解析完 HTML 結構的「第一瞬間」立刻強制定格在最底部
@@ -1212,7 +1212,8 @@
           玩家
         </span>
 
-        <button
+        <button type="button" id="accountSettingsBtn">帳號</button>
+<button
           type="button"
           class="logout-btn"
           id="logoutBtn"
@@ -1622,7 +1623,7 @@
 
 
   <!-- 通知 -->
-  <div id="notice"></div>
+  <div class="web-auth-overlay" id="webAuthOverlay" role="dialog" aria-modal="true"><div class="web-auth-card"><h2 id="webAuthTitle">無垠帳號</h2><p id="webAuthIntro">使用 Email 與密碼登入或建立帳號。</p><div id="webAuthForm"><input id="webAuthName" type="text" maxlength="40" placeholder="顯示名稱（註冊選填）"><input id="webAuthEmail" type="email" maxlength="254" placeholder="Email"><input id="webAuthPassword" type="password" maxlength="128" placeholder="密碼（至少 10 字元）"><input id="webAuthPasswordConfirm" type="password" placeholder="確認密碼（註冊用）" style="display:none"></div><div class="web-auth-actions"><button class="primary" id="webAuthLoginBtn">登入</button><button id="webAuthRegisterBtn">註冊</button><button id="webAuthGoogleBtn">Google 登入</button></div><div id="webAuthAccountActions" style="display:none"><input id="webAuthCurrentPassword" type="password" placeholder="目前密碼"><input id="webAuthNewPassword" type="password" placeholder="新密碼（至少 10 字元）"><input id="webAuthNewPasswordConfirm" type="password" placeholder="確認新密碼"><div class="web-auth-actions"><button class="primary" id="webAuthChangePasswordBtn">設定／變更密碼</button><button id="webAuthLinkGoogleBtn">連結 Google</button></div></div><div class="web-auth-actions"><button id="webAuthCloseBtn">關閉</button></div><div class="web-auth-status" id="webAuthStatus"></div></div></div><div id="notice"></div>
 
 
   <script>
@@ -1906,43 +1907,16 @@
        Login
     ========================================================= */
 
-    loginBtn.addEventListener(
-      "click",
-      () => {
-        window.location.href =
-          `${WORKER_URL}/login`;
-      }
-    );
 
-
-    chatLoginBtn.addEventListener(
-      "click",
-      () => {
-        window.location.href =
-          `${WORKER_URL}/login`;
-      }
-    );
-
-
-    /*
-      登出直接導向 Worker。
-      不用 JS fetch，避免跨網域 Cookie /
-      CORS 導致按鈕看起來沒反應。
-    */
-
-    logoutBtn.addEventListener(
-      "click",
-      () => {
-        window.location.href =
-          `${WORKER_URL}/logout`;
-      }
-    );
-
-
-    /* =========================================================
-       Avatar
-    ========================================================= */
-
+    const webAuthOverlay=document.getElementById("webAuthOverlay"),webAuthStatus=document.getElementById("webAuthStatus"),webAuthAccountActions=document.getElementById("webAuthAccountActions"),accountSettingsBtn=document.getElementById("accountSettingsBtn"),webAuthGoogleBtn=document.getElementById("webAuthGoogleBtn"),webAuthLoginBtn=document.getElementById("webAuthLoginBtn"),webAuthRegisterBtn=document.getElementById("webAuthRegisterBtn"),webAuthCloseBtn=document.getElementById("webAuthCloseBtn"),webAuthLinkGoogleBtn=document.getElementById("webAuthLinkGoogleBtn"),webAuthChangePasswordBtn=document.getElementById("webAuthChangePasswordBtn");
+    function openWebAuth(mode="login"){webAuthOverlay.classList.add("show");webAuthAccountActions.style.display=currentUser?"block":"none";document.getElementById("webAuthTitle").textContent=currentUser?"帳號設定":"無垠帳號登入";document.getElementById("webAuthIntro").textContent=currentUser?"設定密碼或連結 Google 帳號。":"使用 Email／密碼登入，或建立新帳號。";webAuthStatus.textContent="";for(const id of ["webAuthName","webAuthEmail","webAuthPassword"])document.getElementById(id).style.display=currentUser?"none":"";document.getElementById("webAuthPasswordConfirm").style.display=mode==="register"&&!currentUser?"":"none";webAuthLoginBtn.style.display=currentUser?"none":"";webAuthRegisterBtn.style.display=currentUser?"none":"";webAuthGoogleBtn.style.display=currentUser?"none":"";if(currentUser)loadWebAccountInfo();}
+    function closeWebAuth(){webAuthOverlay.classList.remove("show");}
+    async function webAuthApi(path,payload={},method="POST"){const response=await fetch(WORKER_URL+path,{method,credentials:"include",headers:{"Content-Type":"application/json"},body:method==="GET"?undefined:JSON.stringify(payload)});const data=await response.json().catch(()=>({}));if(!response.ok||!data.ok)throw new Error(data.error||"操作失敗");return data;}
+    async function submitWebAuth(register){const email=document.getElementById("webAuthEmail").value.trim(),password=document.getElementById("webAuthPassword").value,name=document.getElementById("webAuthName").value.trim();if(!email||!password){webAuthStatus.textContent="請填寫 Email 與密碼。";return;}if(register&&password.length<10){webAuthStatus.textContent="密碼至少需要 10 個字元。";return;}if(register&&password!==document.getElementById("webAuthPasswordConfirm").value){webAuthStatus.textContent="兩次密碼不一致。";return;}webAuthStatus.textContent="處理中…";try{await webAuthApi(register?"/api/auth/register":"/api/auth/login",{email,password,...(register?{name}:{})});closeWebAuth();await checkLogin();showNotice(register?"帳號建立成功！":"登入成功！");}catch(error){webAuthStatus.textContent=error.message;}}
+    async function loadWebAccountInfo(){try{const response=await fetch(WORKER_URL+"/api/auth/account",{method:"GET",credentials:"include"});const data=await response.json();if(!response.ok||!data.ok)throw new Error(data.error||"讀取帳號失敗");webAuthLinkGoogleBtn.textContent=data.user.googleLinked?"Google 已連結":"連結 Google 帳號";webAuthLinkGoogleBtn.disabled=!!data.user.googleLinked;document.getElementById("webAuthCurrentPassword").style.display=data.user.hasPassword?"":"none";}catch(error){webAuthStatus.textContent=error.message;}}
+    loginBtn.addEventListener("click",()=>openWebAuth("login"));chatLoginBtn.addEventListener("click",()=>openWebAuth("login"));accountSettingsBtn.addEventListener("click",()=>openWebAuth("settings"));webAuthLoginBtn.addEventListener("click",()=>submitWebAuth(false));webAuthRegisterBtn.addEventListener("click",()=>openWebAuth("register"));webAuthGoogleBtn.addEventListener("click",()=>{window.location.href=WORKER_URL+"/login";});webAuthCloseBtn.addEventListener("click",closeWebAuth);webAuthOverlay.addEventListener("click",e=>{if(e.target===webAuthOverlay)closeWebAuth();});
+    webAuthLinkGoogleBtn.addEventListener("click",async()=>{try{webAuthStatus.textContent="準備 Google 連結…";const data=await webAuthApi("/api/auth/google/link/start-web",{});window.location.href=data.url;}catch(error){webAuthStatus.textContent=error.message;}});
+    webAuthChangePasswordBtn.addEventListener("click",async()=>{const current=document.getElementById("webAuthCurrentPassword").value,next=document.getElementById("webAuthNewPassword").value,confirm=document.getElementById("webAuthNewPasswordConfirm").value;if(next.length<10||next.length>128){webAuthStatus.textContent="新密碼需為 10 至 128 字元。";return;}if(next!==confirm){webAuthStatus.textContent="兩次新密碼不一致。";return;}try{webAuthStatus.textContent="更新中…";await webAuthApi("/api/auth/password/change",{currentPassword:current,newPassword:next});webAuthStatus.textContent="密碼已更新。";}catch(error){webAuthStatus.textContent=error.message;}});
     function setAvatar(element, picture) {
       element.innerHTML = "";
 
