@@ -364,7 +364,9 @@ async function handlePasswordRegister(request, env, origin) {
   if (!saved.ok) return json({ ok: false, error: saved.error || "這個 Email 已有帳號，請直接登入。" }, saved.status || 409, origin);
   const sessionUser = bolsSessionUser(saved.user || user, "password");
   const session = await createSession(sessionUser, env.SESSION_SECRET);
-  return json({ ok: true, session, user: bolsPublicAccount(saved.user || user) }, 201, origin);
+  const headers = new Headers({ "Content-Type": "application/json", ...corsHeaders(origin) });
+  headers.append("Set-Cookie", serializeCookie("session", session, { maxAge: 7 * 24 * 60 * 60, domain: COOKIE_DOMAIN, path: "/", httpOnly: true, secure: true, sameSite: "Lax" }));
+  return new Response(JSON.stringify({ ok: true, session, user: bolsPublicAccount(saved.user || user) }), { status: 201, headers });
 }
 async function handlePasswordLogin(request, env, origin) {
   if (!env.SESSION_SECRET) return json({ ok: false, error: "登入服務尚未完成設定。" }, 500, origin);
@@ -392,7 +394,9 @@ async function handlePasswordLogin(request, env, origin) {
   }
   await bolsAuthStore(env, { action: "attempt", mode: "clear", key: attemptKey });
   const session = await createSession(bolsSessionUser(user, "password"), env.SESSION_SECRET);
-  return json({ ok: true, session, user: bolsPublicAccount(user) }, 200, origin);
+  const headers = new Headers({ "Content-Type": "application/json", ...corsHeaders(origin) });
+  headers.append("Set-Cookie", serializeCookie("session", session, { maxAge: 7 * 24 * 60 * 60, domain: COOKIE_DOMAIN, path: "/", httpOnly: true, secure: true, sameSite: "Lax" }));
+  return new Response(JSON.stringify({ ok: true, session, user: bolsPublicAccount(user) }), { status: 200, headers });
 }
 async function handleAuthAccount(request, env, origin) {
   const session = await readSession(request, env.SESSION_SECRET);
@@ -424,6 +428,18 @@ async function handlePasswordChange(request, env, origin) {
   const updated = await bolsAuthStore(env, { action: "setPassword", id: user.id, salt, passwordHash, iterations });
   if (!updated.ok) return json({ ok: false, error: updated.error || "密碼更新失敗。" }, updated.status || 500, origin);
   return json({ ok: true, user: bolsPublicAccount(updated.user || user) }, 200, origin);
+}
+
+async function handleGoogleLinkStartWeb(request, env, origin) {
+  const session = await readSession(request, env.SESSION_SECRET);
+  if (!session) return json({ ok: false, error: "請先登入。" }, 401, origin);
+  const found = await bolsAuthStore(env, { action: "byId", id: session.sub });
+  if (!found.user) return json({ ok: false, error: "找不到帳號資料。" }, 404, origin);
+  if (found.user.googleSub) return json({ ok: false, error: "這個帳號已連結 Google。" }, 409, origin);
+  const ticket = randomString(32);
+  const stored = await bolsAuthStore(env, { action: "createTicket", ticket, userId: found.user.id, expiresAt: Date.now() + 10 * 60 * 1000 });
+  if (!stored.ok) return json({ ok: false, error: "無法建立 Google 連結。" }, 500, origin);
+  return json({ ok: true, url: AUTH_URL + "/auth/google?client=web&link_ticket=" + encodeURIComponent(ticket) }, 200, origin);
 }
 async function handleGoogleLinkStart(request, env, origin) {
   const session = await readSession(request, env.SESSION_SECRET);
@@ -2698,6 +2714,7 @@ var worker_default = {
     if (url.pathname === "/api/auth/account" && request.method === "GET") return handleAuthAccount(request, env, origin);
     if (url.pathname === "/api/auth/password/change" && request.method === "POST") return handlePasswordChange(request, env, origin);
     if (url.pathname === "/api/auth/google/link/start" && request.method === "POST") return handleGoogleLinkStart(request, env, origin);
+    if (url.pathname === "/api/auth/google/link/start-web" && request.method === "POST") return handleGoogleLinkStartWeb(request, env, origin);
     if (url.pathname === "/api/app-auth/exchange" && request.method === "POST") {
       let body;
       try { body = await request.json(); } catch { return json({ ok: false, error: "Invalid JSON" }, 400, origin); }
