@@ -342,7 +342,7 @@ async function handlePasswordRegister(request, env, origin) {
   const password = String(body.password || "");
   const name = String(body.name || "").trim().slice(0, 40) || email.split("@")[0] || "Minecraft 玩家";
   if (!bolsValidEmail(email)) return json({ ok: false, error: "請輸入有效的 Email。" }, 400, origin);
-  if (password.length < 10 || password.length > 128) return json({ ok: false, error: "密碼長度需為 10 至 128 個字元。" }, 400, origin);
+  if (password.length < 8 || password.length > 128) return json({ ok: false, error: "密碼長度需為 8 至 128 個字元。" }, 400, origin);
   const salt = randomString(16);
   const iterations = 210000;
   const passwordHash = await bolsPasswordHash(password, salt, iterations);
@@ -411,7 +411,7 @@ async function handlePasswordChange(request, env, origin) {
   let body;
   try { body = await request.json(); } catch { return json({ ok: false, error: "資料格式錯誤。" }, 400, origin); }
   const newPassword = String(body.newPassword || "");
-  if (newPassword.length < 10 || newPassword.length > 128) return json({ ok: false, error: "新密碼長度需為 10 至 128 個字元。" }, 400, origin);
+  if (newPassword.length < 8 || newPassword.length > 128) return json({ ok: false, error: "新密碼長度需為 8 至 128 個字元。" }, 400, origin);
   const found = await bolsAuthStore(env, { action: "byId", id: session.sub });
   const user = found.user;
   if (!user) return json({ ok: false, error: "找不到帳號資料，請重新登入。" }, 404, origin);
